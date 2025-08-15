@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Стратег: Выбор ЦА</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {}
+            }
+        }
+    </script>
+    <style>
+        .step-content {
+            display: none;
+        }
+        .step-content.active {
+            display: block;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.3s ease-out;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(10px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        /* Мобильные стили */
+        @media (max-width: 768px) {
+            .mobile-stack {
+                flex-direction: column;
+            }
+            .mobile-stack > * {
+                margin-bottom: 0.5rem;
+            }
+            .mobile-stack > *:last-child {
+                margin-bottom: 0;
+            }
+            .mobile-full {
+                width: 100%;
+            }
+            .mobile-text-sm {
+                font-size: 0.875rem;
+            }
+            .mobile-p-4 {
+                padding: 1rem;
+            }
+        }
+        
+        /* Стили для выпадающего списка профессий */
+        #profession-dropdown {
+            z-index: 50;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        
+        #profession-list div:hover {
+            background-color: #f3f4f6;
+        }
+        
+        .dark #profession-list div:hover {
+            background-color: #374151;
+        }
+        
+        #profession-list div {
+            transition: background-color 0.2s ease;
+        }
+        
+        /* Стили для слайдеров */
+        .slider {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        
+        .slider::-webkit-slider-track {
+            background: #e5e7eb;
+            height: 8px;
+            border-radius: 4px;
+        }
+        
+        .dark .slider::-webkit-slider-track {
+            background: #4b5563;
+        }
+        
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #3b82f6;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .dark .slider::-webkit-slider-thumb {
+            border: 2px solid #1f2937;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .slider::-moz-range-track {
+            background: #e5e7eb;
+            height: 8px;
+            border-radius: 4px;
+            border: none;
+        }
+        
+        .dark .slider::-moz-range-track {
+            background: #4b5563;
+        }
+        
+        .slider::-moz-range-thumb {
+            background: #3b82f6;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .dark .slider::-moz-range-thumb {
+            border: 2px solid #1f2937;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 min-h-screen transition-colors duration-200">
+    <!-- Прогресс бар -->
+    <div class="bg-white dark:bg-gray-800 shadow-sm border-b dark:border-gray-700">
+        <div class="max-w-4xl mx-auto px-4 py-4">
+            <div class="flex items-center justify-between mb-2">
+                <h1 class="text-2xl font-bold text-gray-900 dark:text-white">AI-Стратег: Выбор ЦА</h1>
+                <div class="flex items-center space-x-4">
+                    <span class="text-sm text-gray-600 dark:text-gray-300" id="progress-text">1/5</span>
+                    <span class="text-sm font-medium text-blue-600 dark:text-blue-400" id="progress-percentage">20%</span>
+                    <button id="theme-toggle" class="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">
+                        <svg id="theme-icon" class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div class="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-500 ease-out" id="progress-bar" style="width: 20%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
+                <span>Выбор профессии</span>
+                <span>Гипотезы ЦА</span>
+                <span>Скоринг</span>
+                <span>Анализ</span>
+                <span>Стратегия</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Основной контент -->
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <!-- Индикатор загрузки -->
+        <div id="loading-spinner" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white dark:bg-gray-800 rounded-lg p-6 flex items-center">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                <span class="ml-3 text-gray-700 dark:text-gray-300">AI анализирует...</span>
+            </div>
+        </div>
+
+        <!-- Шаг 1: Основа (Профессия + Цель) -->
+        <div id="step-1" class="step-content active">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-6">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-6">Шаг 1: Основа для стратегии</h2>
+                
+                <div class="space-y-6">
+                    <!-- Профессия -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Ваша профессия</label>
+                        <input type="text" id="profession-input" 
+                               class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                               placeholder="Начните вводить профессию (появятся подсказки)">
+                        <div id="profession-dropdown" class="hidden mt-1 max-h-60 overflow-y-auto border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 shadow-lg">
+                            <div id="profession-list" class="max-h-48 overflow-y-auto"></div>
+                        </div>
+                    </div>
+
+                    <!-- Главная цель -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Главная цель</label>
+                        <select id="goal-select" class="w-full px-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white">
+                            <option value="">Выберите главную цель</option>
+                            <option value="find-clients">Найти клиентов</option>
+                            <option value="sell-course">Продать онлайн-курс</option>
+                            <option value="find-consulting-clients">Найти клиентов на личные консультации</option>
+                            <option value="brand-awareness">Повысить узнаваемость бренда</option>
+                            <option value="sell-product">Продать физический товар</option>
+                            <option value="build-community">Построить сообщество</option>
+                            <option value="monetize-expertise">Монетизировать экспертность</option>
+                            <option value="increase-sales">Увеличить продажи услуг</option>
+                            <option value="expand-business">Расширить бизнес</option>
+                            <option value="create-content">Создать качественный контент</option>
+                            <option value="network-building">Построить профессиональную сеть</option>
+                        </select>
+                        <div class="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                            💡 Выберите главную цель, которую хотите достичь
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8 flex justify-end">
+                    <button id="next-step-1" disabled
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed transition-colors duration-200">
+                        Далее →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Шаг 2: Мозговой штурм гипотез -->
+        <div id="step-2" class="step-content">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-6">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-6">Шаг 2: Определение потенциальных сегментов рынка</h2>
+                
+                <div class="mb-6">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">AI проанализировал вашу профессию и цель, и предлагает следующие гипотезы целевых аудиторий с обоснованием:</p>
+                </div>
+
+                <div id="target-audience-options" class="space-y-3 mb-6">
+                    <!-- Здесь будут генерироваться гипотезы -->
+                </div>
+
+                <div class="mt-8 flex justify-between">
+                    <button id="back-step-2" 
+                            class="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
+                        ← Назад
+                    </button>
+                    <button id="next-step-2" disabled
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed transition-colors duration-200">
+                        Далее →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Шаг 3: Скоринг и оценка потенциала -->
+        <div id="step-3" class="step-content">
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-6">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-6">Шаг 3: Автоматическая оценка сегментов</h2>
+                
+                <div class="mb-6">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">AI автоматически оценивает каждый выбранный сегмент по трем критериям:</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                        <div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-700 rounded-lg p-3">
+                            <h4 class="font-medium text-red-800 dark:text-red-300 mb-1">💔 Сила боли</h4>
+                            <p class="text-sm text-red-700 dark:text-red-400">Насколько остра проблема у аудитории</p>
+                        </div>
+                        <div class="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-700 rounded-lg p-3">
+                            <h4 class="font-medium text-green-800 dark:text-green-300 mb-1">💰 Платёжеспособность</h4>
+                            <p class="text-sm text-green-700 dark:text-green-400">Готовность платить за решение</p>
+                        </div>
+                        <div class="bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-700 rounded-lg p-3">
+                            <h4 class="font-medium text-orange-800 dark:text-orange-300 mb-1">🏆 Конкуренция</h4>
+                            <p class="text-sm text-orange-700 dark:text-orange-400">Уровень конкуренции на рынке</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="scoring-container" class="space-y-6">
+                    <!-- Здесь будут генерироваться формы скоринга -->
+                </div>
+
+                <div class="mt-8 flex justify-between">
+                    <button id="back-step-3" 
+                            class="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200">
+                        ← Назад
+                    </button>
+                    <button id="next-step-3" disabled
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed transition-colors duration-200">
+                        Далее →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Шаг 4: Глубокое погружение в лидера -->
+        <div id="step-4" class="step-content">
+            <!-- Панель текущих параметров -->
+                        <div id="current-params-panel" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700 rounded-lg p-4 mb-6">
+                <div class="flex items-center">
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2">
+                            <svg class="h-5 w-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span class="text-sm font-medium text-blue-900 dark:text-blue-300">Текущие параметры:</span>
+                        </div>
+                        <div class="flex items-center space-x-4 text-sm text-blue-800 dark:text-blue-200">
+                            <span><strong>Профессия:</strong> <span id="param-profession">-</span></span>
+                            <span><strong>Цель:</strong> <span id="param-goal">-</span></span>
+                            <span><strong>Лучший сегмент:</strong> <span id="param-best-segment">-</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-6">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-6">Шаг 4: Глубокий анализ лучшего сегмента</h2>
+                
+                <div class="mb-6">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">На основе скоринга AI выбрал лучший сегмент для детального анализа:</p>
+                </div>
+
+                <!-- Индикатор загрузки анализа -->
+                <div id="analysis-loading" class="hidden">
+                    <div class="flex items-center justify-center p-12">
+                        <div class="text-center">
+                            <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-6"></div>
+                            <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">AI анализирует сегмент</h3>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4">Проводится глубокий анализ демографии, психографии и потребностей</p>
+                            <div class="flex items-center justify-center space-x-2">
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-bounce"></div>
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                                <div class="w-2 h-2 bg-blue-600 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-4">Это может занять 15-30 секунд</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="deep-analysis-container" class="space-y-6">
+                    <!-- Здесь будут детальные портреты -->
+                </div>
+
+                <div class="mt-8 flex justify-between mobile-stack">
+                    <button id="back-step-4" 
+                            class="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200 mobile-full">
+                        ← Назад
+                    </button>
+                    <button id="next-step-4" disabled
+                            class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300 dark:disabled:bg-gray-600 disabled:cursor-not-allowed transition-colors duration-200 mobile-full">
+                        Далее →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Шаг 5: Разработка стратегии продвижения -->
+        <div id="step-5" class="step-content">
+            <!-- Панель текущих параметров -->
+                        <div id="current-params-panel-step5" class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg p-4 mb-6">
+                <div class="flex items-center">
+                    <div class="flex items-center space-x-4">
+                        <div class="flex items-center space-x-2">
+                            <svg class="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            </svg>
+                            <span class="text-sm font-medium text-green-900 dark:text-green-300">Параметры стратегии:</span>
+                        </div>
+                        <div class="flex items-center space-x-4 text-sm text-green-800 dark:text-green-200">
+                            <span><strong>Профессия:</strong> <span id="param-profession-step5">-</span></span>
+                            <span><strong>Цель:</strong> <span id="param-goal-step5">-</span></span>
+                            <span><strong>Целевая аудитория:</strong> <span id="param-target-audience-step5">-</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-gray-800 rounded-lg shadow-sm border dark:border-gray-700 p-6">
+                <h2 class="text-xl font-semibold text-gray-900 dark:text-white mb-6">Шаг 5: Ваша стратегия продвижения</h2>
+                
+                <div class="mb-6">
+                    <p class="text-gray-600 dark:text-gray-400 mb-4">Ваша маркетинговая стратегия продвижения:</p>
+                </div>
+
+                <!-- Индикатор загрузки стратегии -->
+                <div id="strategy-loading" class="hidden">
+                    <div class="flex items-center justify-center p-12">
+                        <div class="text-center">
+                            <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-green-600 mx-auto mb-6"></div>
+                            <h3 class="text-lg font-medium text-gray-900 dark:text-white mb-2">AI создает стратегию</h3>
+                            <p class="text-gray-600 dark:text-gray-400 mb-4">Разрабатывается маркетинговая стратегия с УТП, воронкой и каналами</p>
+                            <div class="flex items-center justify-center space-x-2">
+                                <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce"></div>
+                                <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                                <div class="w-2 h-2 bg-green-600 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                            </div>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-4">Это может занять 20-40 секунд</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="strategy-container" class="space-y-6">
+                    <!-- Здесь будет стратегия -->
+                </div>
+
+                <div class="mt-8 flex justify-between mobile-stack">
+                    <button id="back-step-5" 
+                            class="px-6 py-3 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200 mobile-full">
+                        ← Назад
+                    </button>
+                    <button id="restart" 
+                            class="px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors duration-200 mobile-full">
+                        Начать заново
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="professions-db.js"></script>
+    <script src="script.js"></script>
+    
+    <!-- Скрытая информация об авторстве -->
+    <div style="display: none;" id="author-info">
+        <p>Разработано: Байлов Илья Олегович</p>
+        <p>Email: baylov.nsk@gmail.com</p>
+        <p>Телефон: +77470835033</p>
+        <p>Copyright (c) 2025 Байлов Илья Олегович</p>
+    </div>
+    
+    <!-- Скрытая информация об авторстве -->
+    <script>
+        // Автор: Байлов Илья Олегович (baylov.nsk@gmail.com)
+        // Copyright (c) 2025 Байлов Илья Олегович
+        console.log('AI-Стратег: Выбор ЦА - Разработано Байловым Ильей Олеговичем');
+        
+        // Функция для отображения информации об авторе (для отладки)
+        function showAuthorInfo() {
+            const authorInfo = document.getElementById('author-info');
+            if (authorInfo) {
+                authorInfo.style.display = 'block';
+                authorInfo.style.position = 'fixed';
+                authorInfo.style.top = '50%';
+                authorInfo.style.left = '50%';
+                authorInfo.style.transform = 'translate(-50%, -50%)';
+                authorInfo.style.background = 'white';
+                authorInfo.style.padding = '20px';
+                authorInfo.style.border = '2px solid #3b82f6';
+                authorInfo.style.borderRadius = '10px';
+                authorInfo.style.zIndex = '9999';
+                authorInfo.style.boxShadow = '0 4px 6px rgba(0, 0, 0, 0.1)';
+            }
+        }
+        
+        // Секретная активация информации об авторе (тройной клик на заголовок)
+        let clickCount = 0;
+        let clickTimer;
+        
+        document.addEventListener('click', function(e) {
+            if (e.target.textContent.includes('AI-Стратег')) {
+                clickCount++;
+                clearTimeout(clickTimer);
+                clickTimer = setTimeout(() => {
+                    if (clickCount >= 3) {
+                        showAuthorInfo();
+                    }
+                    clickCount = 0;
+                }, 500);
+            }
+        });
+    </script>
+</body>
+</html>
